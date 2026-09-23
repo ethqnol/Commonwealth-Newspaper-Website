@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Commonwealth Newspaper — Firebase Setup & Hosting Documentation</title>
+  <meta name="description" content="Technical guide for setting up and hosting the Commonwealth Newspaper website on Google Firebase.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header class="top-header">
+    <div style="display: flex; align-items: center; gap: 16px;">
+      <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle navigation">Menu</button>
+      <a href="#" class="brand">
+        Commonwealth Newspaper
+        <span class="badge">Hosting Docs</span>
+      </a>
+    </div>
+    <div class="header-actions">
+      <button class="theme-toggle" id="theme-toggle">Theme</button>
+    </div>
+  </header>
+
+  <div class="app-container">
+    <nav class="sidebar" id="sidebar">
+      <div class="search-box">
+        <input type="text" id="search-input" class="search-input" placeholder="Filter sections... (Press /)">
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-title">Getting Started</div>
+        <ul class="nav-list">
+          <li><a href="#overview" class="nav-link">Architecture Overview</a></li>
+          <li><a href="#prerequisites" class="nav-link">Prerequisites</a></li>
+        </ul>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-title">Console Setup</div>
+        <ul class="nav-list">
+          <li><a href="#create-project" class="nav-link">1. Create Project</a></li>
+          <li><a href="#blaze-plan" class="nav-link">2. Blaze Plan & Budget Alert</a></li>
+          <li><a href="#auth-setup" class="nav-link">3. Configure Auth</a></li>
+          <li><a href="#firestore-setup" class="nav-link">4. Create Firestore</a></li>
+          <li><a href="#storage-setup" class="nav-link">5. Create Storage</a></li>
+          <li><a href="#register-app" class="nav-link">6. Register Web App</a></li>
+        </ul>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-title">Local Setup</div>
+        <ul class="nav-list">
+          <li><a href="#install-deps" class="nav-link">Install Dependencies</a></li>
+          <li><a href="#env-config" class="nav-link">Environment Variables</a></li>
+          <li><a href="#firebaserc-config" class="nav-link">Project Target (.firebaserc)</a></li>
+        </ul>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-title">Permissions</div>
+        <ul class="nav-list">
+          <li><a href="#admin-setup" class="nav-link">Admin Account (adminEmails)</a></li>
+          <li><a href="#guest-whitelist" class="nav-link">Guest Whitelist</a></li>
+        </ul>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-title">Deployment</div>
+        <ul class="nav-list">
+          <li><a href="#cli-auth" class="nav-link">CLI Authentication</a></li>
+          <li><a href="#deploy-rules" class="nav-link">Deploy Security Rules</a></li>
+          <li><a href="#deploy-hosting" class="nav-link">Deploy to Hosting</a></li>
+          <li><a href="#verification" class="nav-link">Verification & First Login</a></li>
+          <li><a href="#custom-domain" class="nav-link">Custom Domain Setup</a></li>
+        </ul>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-title">Operations & Reference</div>
+        <ul class="nav-list">
+          <li><a href="#maintenance" class="nav-link">Deploying Updates</a></li>
+          <li><a href="#cheatsheet" class="nav-link">Command Cheatsheet</a></li>
+          <li><a href="#troubleshooting" class="nav-link">Troubleshooting</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <main class="content-wrapper">
+      <section id="overview">
+        <h1>Firebase Setup & Hosting Documentation</h1>
+        <p class="lead">Step-by-step instructions for hosting the Commonwealth Newspaper on Google Firebase. Designed for student editors and site managers responsible for deployment and administration.</p>
+
+
+        <div class="callout warning">
+          <div class="callout-title">TIP</div>
+          <p>Devops is a ridiculous nightmare totally sucks and I am very sad that it is a legitimate branch of engineering. 
+            Therefore, if nothing in this guide makes sense, clone the repository, put it into Claude Code, and ask Dario Amodei to do it for you.
+            Alternatively you can email me with questions at: <code>ewu [at] u[dot]northwestern[dot]edu</code>
+          </p>
+        </div>
+
+        <h2>Architecture Overview</h2>
+        <p>The newspaper runs as a Next.js application integrated with Google Firebase services:</p>
+
+        <div class="code-block">
+          <div class="code-header"><span>Architecture Flow</span></div>
+          <pre><code>Web Browser (Readers & Editors)
+       │
+       ▼
+Firebase Hosting (Next.js SSR via Cloud Functions & Static CDN)
+       │
+       ├─► Firebase Authentication (Google OAuth restricted to @commschool.org)
+       ├─► Cloud Firestore (Database: articles, authors, permissions)
+       └─► Cloud Storage (Media: cover photos, image uploads)</code></pre>
+        </div>
+
+        <ul>
+          <li><strong>Firebase Hosting:</strong> Delivers the user interface and serves dynamic routes using Cloud Functions in <code>us-central1</code>.</li>
+          <li><strong>Cloud Firestore:</strong> Stores article records, author metadata, and administrative permissions.</li>
+          <li><strong>Cloud Storage:</strong> Stores uploaded images, article covers, and media files.</li>
+          <li><strong>Firebase Authentication:</strong> Verifies Google accounts, limiting sign-in to `@commschool.org` addresses and whitelisted contributors.</li>
+        </ul>
+      </section>
+
+      <section id="prerequisites">
+        <h2>Prerequisites</h2>
+        <p>Ensure the following software is installed on your local machine before proceeding:</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Terminal</span>
+            <button class="copy-btn">Copy</button>
+          </div>
+          <pre><code>node -v
+npm -v
+git --version
+git clone https://github.com/ethqnol/Commonwealth-Newspaper-Website.git
+</code></pre>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Requirement</th>
+              <th>Supported Versions</th>
+              <th>Installation Link</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Node.js & npm</td>
+              <td>v20.x or v22.x LTS</td>
+              <td><a href="https://nodejs.org/" target="_blank" rel="noopener">nodejs.org</a></td>
+            </tr>
+            <tr>
+              <td>Git</td>
+              <td>2.x+</td>
+              <td><a href="https://git-scm.com/" target="_blank" rel="noopener">git-scm.com</a></td>
+            </tr>
+            <tr>
+              <td>Google Account</td>
+              <td>School or admin account</td>
+              <td><a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase Console</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="create-project">
+        <h2>1. Create Firebase Project</h2>
+        <ol>
+          <li>Navigate to <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">console.firebase.google.com</a>.</li>
+          <li>Click <strong>Add project</strong>.</li>
+          <li>Enter a project name (e.g., <code>cws-newspaper</code>). Note down the generated <strong>Project ID</strong> underneath.</li>
+          <li>Enable or disable Google Analytics according to preference and click <strong>Create project</strong>.</li>
+        </ol>
+      </section>
+
+      <section id="blaze-plan">
+        <h2>2. Upgrade to Blaze Plan & Set Budget Alert</h2>
+        <div class="callout warning">
+          <div class="callout-title">Billing Requirement</div>
+          <p>Next.js server-side rendering is handled by Cloud Functions, which requires the pay-as-you-go Blaze plan. Standard traffic for a school newspaper remains within Google Cloud's monthly free quotas, but a billing method must be linked. Mr. Hinterlang will know more about this.</p>
+        </div>
+
+        <ol>
+          <li>Click <strong>Upgrade</strong> in the lower-left corner of the Firebase Console.</li>
+          <li>Select the <strong>Blaze (Pay as you go)</strong> plan and link a billing account.</li>
+          <li>To avoid accidental charges, navigate to <a href="https://console.cloud.google.com/billing/" target="_blank" rel="noopener">Google Cloud Billing</a> -> <strong>Budgets & alerts</strong>.</li>
+          <li>Create a budget with a target of <strong>$5.00</strong> and alert thresholds at 50%, 90%, and 100%.</li>
+        </ol>
+      </section>
+
+      <section id="auth-setup">
+        <h2>3. Configure Authentication</h2>
+        <ol>
+          <li>In the sidebar, navigate to <strong>Build</strong> -> <strong>Authentication</strong> and click <strong>Get started</strong>.</li>
+          <li>Under <strong>Sign-in method</strong>, select <strong>Google</strong>.</li>
+          <li>Toggle <strong>Enable</strong>, set the project public name to <code>Commonwealth Newspaper</code>, select a support email, and save.</li>
+        </ol>
+      </section>
+
+      <section id="firestore-setup">
+        <h2>4. Create Cloud Firestore Database</h2>
+        <ol>
+          <li>In the sidebar, navigate to <strong>Build</strong> -> <strong>Firestore Database</strong> and click <strong>Create database</strong>.</li>
+          <li>Leave database ID as <code>(default)</code>.</li>
+          <li>Select location (e.g., <code>us-central1</code> or <code>nam5</code>).</li>
+          <li>Select <strong>Start in production mode</strong>. The repository's security rules will be applied during deployment.</li>
+        </ol>
+      </section>
+
+      <section id="storage-setup">
+        <h2>5. Create Cloud Storage Bucket</h2>
+        <ol>
+          <li>In the sidebar, navigate to <strong>Build</strong> -> <strong>Storage</strong> and click <strong>Get started</strong>.</li>
+          <li>Select <strong>Start in production mode</strong> and accept the default location.</li>
+          <li>Note the bucket name at the top of the screen (typically <code>your-project-id.firebasestorage.app</code>).</li>
+        </ol>
+      </section>
+
+      <section id="register-app">
+        <h2>6. Register Web App</h2>
+        <ol>
+          <li>Click the gear icon next to <strong>Project Overview</strong> -> <strong>Project settings</strong>.</li>
+          <li>Under the <strong>General</strong> tab, scroll to <strong>Your apps</strong> and click the <strong>Web</strong> icon (<code>&lt;/&gt;</code>).</li>
+          <li>Enter a nickname (e.g., <code>web-client</code>) and click <strong>Register app</strong>.</li>
+          <li>Keep the displayed <code>firebaseConfig</code> keys accessible for the next step.</li>
+        </ol>
+      </section>
+
+      <section id="install-deps">
+        <h2>Local Configuration: Install Dependencies</h2>
+        <p>In your terminal, navigate to the repository directory and install project packages:</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Terminal</span>
+            <button class="copy-btn">Copy</button>
+          </div>
+          <pre><code>npm install</code></pre>
+        </div>
+      </section>
+
+      <section id="env-config">
+        <h2>Configure Environment Variables (.env.local)</h2>
+        <p>Create a <code>.env.local</code> file in the repository root by copying the template:</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Terminal</span>
+            <button class="copy-btn">Copy</button>
+          </div>
+          <pre><code>cp .env.example .env.local</code></pre>
+        </div>
+
+        <p>Populate the variables with your Firebase credentials:</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>.env.local</span>
+            <button class="copy-btn">Copy</button>
+          </div>
+          <pre><code>NEXT_PUBLIC_FIREBASE_API_KEY=AIzaSyExampleKey12345
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your-project-id.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=your-project-id
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your-project-id.firebasestorage.app
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=123456789012
+NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789012:web:abcdef123456</code></pre>
+        </div>
+
+        <div class="callout">
+          <div class="callout-title">Configuration Format</div>
+          <p>Do not enclose values in quotes. Do not include spaces around the equals signs. The storage bucket must match the bucket name visible in Firebase Storage Console.</p>
+        </div>
+      </section>
+
+      <section id="firebaserc-config">
+        <h2>Target Project (.firebaserc)</h2>
+        <p>Edit <code>.firebaserc</code> to map deployment commands to your project ID:</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>.firebaserc</span>
+            <button class="copy-btn">Copy</button>
+          </div>
+          <pre><code>{
+  "projects": {
+    "default": "your-project-id"
+  }
+}</code></pre>
+        </div>
+      </section>
+
+      <section id="admin-setup">
+        <h2>Admin Account Configuration (adminEmails)</h2>
+        <p>The application checks the <code>adminEmails</code> collection in Firestore to determine whether an authenticated user is granted the <code>ADMIN</code> role.</p>
+
+        <ol>
+          <li>Open the Firebase Console and select <strong>Firestore Database</strong>.</li>
+          <li>Click <strong>+ Start collection</strong>.</li>
+          <li>Set <strong>Collection ID</strong> to <code>adminEmails</code>.</li>
+          <li>Set <strong>Document ID</strong> to <strong>Auto-ID</strong>.</li>
+          <li>Add field: <code>email</code> (type: <code>string</code>) with your email address (e.g., <code>editor@commschool.org</code>).</li>
+          <li>Click <strong>Save</strong>.</li>
+        </ol>
+      </section>
+
+      <section id="guest-whitelist">
+        <h2>Guest Whitelist (whitelistedEmails)</h2>
+        <p>By default, external email domains are blocked from logging in. To allow an external contributor:</p>
+        <ol>
+          <li>In Firestore Database, click <strong>+ Start collection</strong>.</li>
+          <li>Set <strong>Collection ID</strong> to <code>whitelistedEmails</code>.</li>
+          <li>Add field: <code>email</code> (type: <code>string</code>) with the guest's email.</li>
+        </ol>
+      </section>
+
+      <section id="cli-auth">
+        <h2>CLI Authentication</h2>
+        <p>Sign in using the Firebase CLI:</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Terminal</span>
+            <button class="copy-btn">Copy</button>
+          </div>
+          <pre><code>npx firebase login</code></pre>
+        </div>
+
+        <p>Complete authentication in the opened browser window. Confirm the active project:</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Terminal</span>
+            <button class="copy-btn">Copy</button>
+          </div>
+          <pre><code>npx firebase use</code></pre>
+        </div>
+      </section>
+
+      <section id="deploy-rules">
+        <h2>Deploy Security Rules</h2>
+        <p>Deploy Firestore and Cloud Storage security rules first:</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Terminal</span>
+            <button class="copy-btn">Copy</button>
+          </div>
+          <pre><code>npx firebase deploy --only firestore:rules,storage</code></pre>
+        </div>
+      </section>
+
+      <section id="deploy-hosting">
+        <h2>Deploy Application to Hosting</h2>
+        <p>Compile Next.js and deploy to Firebase Hosting:</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Terminal</span>
+            <button class="copy-btn">Copy</button>
+          </div>
+          <pre><code>npx firebase deploy --only hosting</code></pre>
+        </div>
+
+        <p>If prompted to enable the Cloud Functions or Cloud Build APIs in your project, enter <code>y</code> to confirm.</p>
+      </section>
+
+      <section id="verification">
+        <h2>Verification & First Login</h2>
+        <ol>
+          <li>Open the deployed hosting URL (e.g., <code>https://your-project-id.web.app</code>).</li>
+          <li>Click <strong>Sign In</strong> and authenticate with the Google account configured in <code>adminEmails</code>.</li>
+          <li>Navigate to <code>/admin</code> to verify editor dashboard access.</li>
+          <li>Create and publish a test article to verify database write access.</li>
+        </ol>
+      </section>
+
+      <section id="custom-domain">
+        <h2>Custom Domain Setup</h2>
+        <ol>
+          <li>In Firebase Console, navigate to <strong>Build</strong> -> <strong>Hosting</strong>.</li>
+          <li>Click <strong>Add custom domain</strong> and enter your target hostname (e.g., <code>newspaper.commschool.org</code>).</li>
+          <li>Forward the displayed DNS records (A and TXT records) to the network administrator.</li>
+          <li>Once DNS records are propagated, SSL certificates provision automatically.</li>
+        </ol>
+      </section>
+
+      <section id="maintenance">
+        <h2>Deploying Updates</h2>
+        <p>Routine workflow for publishing code changes:</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Terminal</span>
+            <button class="copy-btn">Copy</button>
+          </div>
+          <pre><code># 1. Run local build check
+npm run build
+
+# 2. Deploy to hosting
+npx firebase deploy --only hosting</code></pre>
+        </div>
+      </section>
+
+      <section id="cheatsheet">
+        <h2>Command Cheatsheet</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Task</th>
+              <th>Command</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Start development server</td>
+              <td><code>npm run dev</code></td>
+            </tr>
+            <tr>
+              <td>Deploy hosting only</td>
+              <td><code>npx firebase deploy --only hosting</code></td>
+            </tr>
+            <tr>
+              <td>Deploy security rules only</td>
+              <td><code>npx firebase deploy --only firestore:rules,storage</code></td>
+            </tr>
+            <tr>
+              <td>Deploy entire project</td>
+              <td><code>npx firebase deploy</code></td>
+            </tr>
+            <tr>
+              <td>View function logs</td>
+              <td><code>npx firebase functions:log</code></td>
+            </tr>
+            <tr>
+              <td>Re-authenticate CLI</td>
+              <td><code>npx firebase login --reauth</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="troubleshooting">
+        <h2>Troubleshooting</h2>
+
+        <h3>Error: Billing account not configured</h3>
+        <p>The project is on the Spark plan. Switch the project to the Blaze plan in Firebase Console.</p>
+
+        <h3>Error: auth/unauthorized-domain</h3>
+        <p>Add your custom domain in <strong>Authentication</strong> -> <strong>Settings</strong> -> <strong>Authorized domains</strong>.</p>
+
+        <h3>Permission Denied on Firestore</h3>
+        <p>Confirm that rules have been deployed (<code>npx firebase deploy --only firestore:rules,storage</code>) and that your email is present in the <code>adminEmails</code> collection.</p>
+
+        <h3>Command not found: next</h3>
+        <p>Install missing project packages with <code>npm install</code>.</p>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
