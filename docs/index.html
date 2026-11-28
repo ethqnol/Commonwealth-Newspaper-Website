@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Commonwealth Newspaper — Firebase Setup & Hosting Documentation</title>
-  <meta name="description" content="Technical guide for setting up and hosting the Commonwealth Newspaper website on Google Firebase.">
+  <title>Commonwealth Newspaper: Firebase Setup & Hosting Documentation</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -32,6 +31,7 @@
         <div class="nav-title">Getting Started</div>
         <ul class="nav-list">
           <li><a href="#overview" class="nav-link">Architecture Overview</a></li>
+          <li><a href="#account-options" class="nav-link">Account & Billing Paths</a></li>
           <li><a href="#prerequisites" class="nav-link">Prerequisites</a></li>
         </ul>
       </div>
@@ -40,11 +40,12 @@
         <div class="nav-title">Console Setup</div>
         <ul class="nav-list">
           <li><a href="#create-project" class="nav-link">1. Create Project</a></li>
-          <li><a href="#blaze-plan" class="nav-link">2. Blaze Plan & Budget Alert</a></li>
+          <li><a href="#blaze-plan" class="nav-link">2. Billing Plan & Budget Alert</a></li>
           <li><a href="#auth-setup" class="nav-link">3. Configure Auth</a></li>
           <li><a href="#firestore-setup" class="nav-link">4. Create Firestore</a></li>
-          <li><a href="#storage-setup" class="nav-link">5. Create Storage</a></li>
-          <li><a href="#register-app" class="nav-link">6. Register Web App</a></li>
+          <li><a href="#storage-setup" class="nav-link">5. Create Storage (Blaze Only)</a></li>
+          <li><a href="#hosting-enable" class="nav-link">6. Enable Hosting</a></li>
+          <li><a href="#register-app" class="nav-link">7. Register Web App</a></li>
         </ul>
       </div>
 
@@ -54,6 +55,7 @@
           <li><a href="#install-deps" class="nav-link">Install Dependencies</a></li>
           <li><a href="#env-config" class="nav-link">Environment Variables</a></li>
           <li><a href="#firebaserc-config" class="nav-link">Project Target (.firebaserc)</a></li>
+          <li><a href="#disable-images" class="nav-link">Disable Image Hosting</a></li>
         </ul>
       </div>
 
@@ -82,6 +84,7 @@
           <li><a href="#maintenance" class="nav-link">Deploying Updates</a></li>
           <li><a href="#cheatsheet" class="nav-link">Command Cheatsheet</a></li>
           <li><a href="#troubleshooting" class="nav-link">Troubleshooting</a></li>
+          <li><a href="#qa" class="nav-link">Q&amp;A (FAQ)</a></li>
         </ul>
       </div>
     </nav>
@@ -89,38 +92,80 @@
     <main class="content-wrapper">
       <section id="overview">
         <h1>Firebase Setup & Hosting Documentation</h1>
-        <p class="lead">Step-by-step instructions for hosting the Commonwealth Newspaper on Google Firebase. Designed for student editors and site managers responsible for deployment and administration.</p>
-
 
         <div class="callout warning">
           <div class="callout-title">TIP</div>
-          <p>Devops is a ridiculous nightmare totally sucks and I am very sad that it is a legitimate branch of engineering. 
+          <p>Devops is a ridiculous nightmare, totally sucks, and I am very sad that it is a legitimate branch of engineering.
             Therefore, if nothing in this guide makes sense, clone the repository, put it into Claude Code, and ask Dario Amodei to do it for you.
             Alternatively you can email me with questions at: <code>ewu [at] u[dot]northwestern[dot]edu</code>
           </p>
         </div>
 
         <h2>Architecture Overview</h2>
-        <p>The newspaper runs as a Next.js application integrated with Google Firebase services:</p>
+        <p>The application is a Next.js web app backed by Google Firebase services (yes, we outsourced our entire backend to a DBaaS so we could spend more time arguing with TypeScript):</p>
 
         <div class="code-block">
           <div class="code-header"><span>Architecture Flow</span></div>
           <pre><code>Web Browser (Readers & Editors)
        │
        ▼
-Firebase Hosting (Next.js SSR via Cloud Functions & Static CDN)
+Firebase Hosting (Next.js via frameworksBackend in us-central1)
        │
-       ├─► Firebase Authentication (Google OAuth restricted to @commschool.org)
-       ├─► Cloud Firestore (Database: articles, authors, permissions)
-       └─► Cloud Storage (Media: cover photos, image uploads)</code></pre>
+       ├─► Firebase Authentication (Google OAuth: @commschool.org + whitelistedEmails)
+       ├─► Cloud Firestore (NoSQL DB: articles, users, adminEmails, whitelistedEmails)
+       └─► Cloud Storage (Media: cover photos & article images, Blaze plan only)</code></pre>
         </div>
 
         <ul>
-          <li><strong>Firebase Hosting:</strong> Delivers the user interface and serves dynamic routes using Cloud Functions in <code>us-central1</code>.</li>
-          <li><strong>Cloud Firestore:</strong> Stores article records, author metadata, and administrative permissions.</li>
-          <li><strong>Cloud Storage:</strong> Stores uploaded images, article covers, and media files.</li>
-          <li><strong>Firebase Authentication:</strong> Verifies Google accounts, limiting sign-in to `@commschool.org` addresses and whitelisted contributors.</li>
+          <li><strong>Firebase Hosting:</strong> Delivers static assets and routes Next.js requests through <code>frameworksBackend</code> in <code>us-central1</code> (configured in <code>firebase.json</code>).</li>
+          <li><strong>Cloud Firestore:</strong> NoSQL document database storing <code>articles</code>, <code>users</code>, <code>adminEmails</code>, and <code>whitelistedEmails</code>.</li>
+          <li><strong>Cloud Storage:</strong> Object storage bucket (<code>articles/{slug}/...</code>) for cover photos and inline article images. Requires Blaze billing; can be disabled for free-tier personal setups.</li>
+          <li><strong>Firebase Authentication:</strong> Verifies Google accounts, limiting sign-in to <code>@commschool.org</code> addresses and explicitly whitelisted external contributors.</li>
         </ul>
+      </section>
+
+      <section id="account-options">
+        <h2>Account Options: Official School Account vs. Personal Free Account</h2>
+        <p>Before touching the Firebase Console, decide which setup path you are using:</p>
+
+        <div class="callout warning">
+          <div class="callout-title">Official School Account &amp; Billing Credentials</div>
+          <p><strong>Adam Hinterlang</strong> holds the account credentials for billing and setting up the project on a dedicated school Gmail account. <strong>Ask Sol Shin</strong> about coordinating with Adam if you need access or billing/project changes on the official deployment.</p>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>Option A: Official School Account (Blaze)</th>
+              <th>Option B: Personal Account (Spark / No Billing)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Credit Card / Billing Required</td>
+              <td>Yes (managed via Adam Hinterlang; ask Sol Shin)</td>
+              <td>No (free Spark tier)</td>
+            </tr>
+            <tr>
+              <td>Firebase Auth &amp; Cloud Firestore</td>
+              <td>Full support</td>
+              <td>Full support (within generous free daily quotas)</td>
+            </tr>
+            <tr>
+              <td>Image Hosting (Cloud Storage)</td>
+              <td>Enabled</td>
+              <td><strong>Must be disabled</strong> (Storage requires Blaze)</td>
+            </tr>
+            <tr>
+              <td>Next.js Hosting</td>
+              <td>Firebase Hosting (<code>frameworksBackend</code>)</td>
+              <td>Firebase Hosting (<code>frameworksBackend</code> works on Spark too)</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p>Authentication, Next.js hosting, and a NoSQL database are $0, while storing a single 40KB compressed JPEG requires a credit card because Google decided bytes in a bucket are a fucking luxury good. </p>
       </section>
 
       <section id="prerequisites">
@@ -135,8 +180,7 @@ Firebase Hosting (Next.js SSR via Cloud Functions & Static CDN)
           <pre><code>node -v
 npm -v
 git --version
-git clone https://github.com/ethqnol/Commonwealth-Newspaper-Website.git
-</code></pre>
+git clone https://github.com/ethqnol/Commonwealth-Newspaper-Website.git</code></pre>
         </div>
 
         <table>
@@ -144,13 +188,13 @@ git clone https://github.com/ethqnol/Commonwealth-Newspaper-Website.git
             <tr>
               <th>Requirement</th>
               <th>Supported Versions</th>
-              <th>Installation Link</th>
+              <th>Notes / Link</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>Node.js & npm</td>
-              <td>v20.x or v22.x LTS</td>
+              <td>Node.js &amp; npm</td>
+              <td>v20.x or v22.x LTS (odd releases may break old native addons)</td>
               <td><a href="https://nodejs.org/" target="_blank" rel="noopener">nodejs.org</a></td>
             </tr>
             <tr>
@@ -159,8 +203,13 @@ git clone https://github.com/ethqnol/Commonwealth-Newspaper-Website.git
               <td><a href="https://git-scm.com/" target="_blank" rel="noopener">git-scm.com</a></td>
             </tr>
             <tr>
+              <td>Firebase CLI</td>
+              <td><code>^15.8.0</code> (bundled)</td>
+              <td>Always run via <code>npx firebase</code> so you use the repo-pinned version</td>
+            </tr>
+            <tr>
               <td>Google Account</td>
-              <td>School or admin account</td>
+              <td>School or personal Gmail</td>
               <td><a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase Console</a></td>
             </tr>
           </tbody>
@@ -171,68 +220,85 @@ git clone https://github.com/ethqnol/Commonwealth-Newspaper-Website.git
         <h2>1. Create Firebase Project</h2>
         <ol>
           <li>Navigate to <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">console.firebase.google.com</a>.</li>
-          <li>Click <strong>Add project</strong>.</li>
-          <li>Enter a project name (e.g., <code>cws-newspaper</code>). Note down the generated <strong>Project ID</strong> underneath.</li>
-          <li>Enable or disable Google Analytics according to preference and click <strong>Create project</strong>.</li>
+          <li>Click <strong>Add project</strong> (or <strong>Create a project</strong>).</li>
+          <li>Enter a project name (e.g., <code>cws-newspaper</code> or <code>cws-newspaper-dev</code>). Note the auto-generated <strong>Project ID</strong> underneath (Google appends a random suffix if someone claimed the name for an abandoned hackathon in 2019), as you will need this exact string for <code>.firebaserc</code> and <code>.env.local</code>.</li>
+          <li>Google Analytics is optional; disabling it keeps setup simpler. Click <strong>Create project</strong> and wait for provisioning.</li>
         </ol>
       </section>
 
       <section id="blaze-plan">
-        <h2>2. Upgrade to Blaze Plan & Set Budget Alert</h2>
+        <h2>2. Billing Plan (Blaze vs. Spark Free Tier)</h2>
+        <h3>Option A: Official School Account (Blaze Plan)</h3>
         <div class="callout warning">
           <div class="callout-title">Billing Requirement</div>
-          <p>Next.js server-side rendering is handled by Cloud Functions, which requires the pay-as-you-go Blaze plan. Standard traffic for a school newspaper remains within Google Cloud's monthly free quotas, but a billing method must be linked. Mr. Hinterlang will know more about this.</p>
+          <p>Cloud Storage (image hosting) requires the pay-as-you-go Blaze plan. Standard traffic for a school newspaper stays near $0/month within Google Cloud's free quotas, but a billing account must be linked. <strong>Adam Hinterlang</strong> has the billing &amp; school Gmail credentials; <strong>ask Sol Shin</strong> about this.</p>
         </div>
 
         <ol>
           <li>Click <strong>Upgrade</strong> in the lower-left corner of the Firebase Console.</li>
-          <li>Select the <strong>Blaze (Pay as you go)</strong> plan and link a billing account.</li>
-          <li>To avoid accidental charges, navigate to <a href="https://console.cloud.google.com/billing/" target="_blank" rel="noopener">Google Cloud Billing</a> -> <strong>Budgets & alerts</strong>.</li>
-          <li>Create a budget with a target of <strong>$5.00</strong> and alert thresholds at 50%, 90%, and 100%.</li>
+          <li>Select <strong>Blaze (Pay as you go)</strong> and link the billing account.</li>
+          <li>Immediately set a safety budget alert: open <a href="https://console.cloud.google.com/billing/" target="_blank" rel="noopener">Google Cloud Billing</a> -&gt; <strong>Budgets &amp; alerts</strong> -&gt; <strong>Create budget</strong>.</li>
+          <li>Scope it to your project, set a target of <strong>$5.00</strong>, and configure email alerts at <strong>50%</strong>, <strong>90%</strong>, and <strong>100%</strong>.</li>
         </ol>
+
+        <h3>Option B: Personal Account Without Billing (Spark Plan)</h3>
+        <p>Leave the project on the free <strong>Spark</strong> plan. Do not attach a payment method. Skip Step 5 (Cloud Storage) and follow the <a href="#disable-images">Disable Image Hosting</a> instructions below.</p>
       </section>
 
       <section id="auth-setup">
         <h2>3. Configure Authentication</h2>
         <ol>
-          <li>In the sidebar, navigate to <strong>Build</strong> -> <strong>Authentication</strong> and click <strong>Get started</strong>.</li>
+          <li>In the sidebar, navigate to <strong>Build</strong> -&gt; <strong>Authentication</strong> and click <strong>Get started</strong>.</li>
           <li>Under <strong>Sign-in method</strong>, select <strong>Google</strong>.</li>
-          <li>Toggle <strong>Enable</strong>, set the project public name to <code>Commonwealth Newspaper</code>, select a support email, and save.</li>
+          <li>Toggle <strong>Enable</strong>, set the public-facing name to <code>Commonwealth Newspaper</code>, select a support email, and click <strong>Save</strong>.</li>
         </ol>
+        <div class="callout">
+          <div class="callout-title">Personal Gmail Note</div>
+          <p>By default, the app rejects any account not ending in <code>@commschool.org</code>. If you are testing on a personal Gmail, you must add your email to <code>whitelistedEmails</code> (and <code>adminEmails</code>) in the Permissions steps below.</p>
+        </div>
       </section>
 
       <section id="firestore-setup">
         <h2>4. Create Cloud Firestore Database</h2>
         <ol>
-          <li>In the sidebar, navigate to <strong>Build</strong> -> <strong>Firestore Database</strong> and click <strong>Create database</strong>.</li>
-          <li>Leave database ID as <code>(default)</code>.</li>
-          <li>Select location (e.g., <code>us-central1</code> or <code>nam5</code>).</li>
-          <li>Select <strong>Start in production mode</strong>. The repository's security rules will be applied during deployment.</li>
+          <li>In the sidebar, navigate to <strong>Build</strong> -&gt; <strong>Firestore Database</strong> and click <strong>Create database</strong>.</li>
+          <li>Leave the database ID as <code>(default)</code>.</li>
+          <li>Select a location (e.g., <code>us-central1</code> or <code>nam5</code>; matching <code>us-central1</code> in <code>firebase.json</code> minimizes latency).</li>
+          <li>Select <strong>Start in production mode</strong> and click <strong>Create</strong>. In Firebase terminology, "test mode" means "let anyone delete everything for 30 days," and "production mode" means "reject every request until you deploy a custom rules file."</li>
         </ol>
       </section>
 
       <section id="storage-setup">
-        <h2>5. Create Cloud Storage Bucket</h2>
+        <h2>5. Create Cloud Storage Bucket (Blaze Only)</h2>
+        <p><em>Skip this step if you are on a personal account without billing information.</em></p>
         <ol>
-          <li>In the sidebar, navigate to <strong>Build</strong> -> <strong>Storage</strong> and click <strong>Get started</strong>.</li>
-          <li>Select <strong>Start in production mode</strong> and accept the default location.</li>
-          <li>Note the bucket name at the top of the screen (typically <code>your-project-id.firebasestorage.app</code>).</li>
+          <li>In the sidebar, navigate to <strong>Build</strong> -&gt; <strong>Storage</strong> and click <strong>Get started</strong>.</li>
+          <li>Select <strong>Start in production mode</strong> and accept the default location matching your Firestore database.</li>
+          <li>Click <strong>Done</strong> and note the bucket name at the top of the screen (typically <code>your-project-id.firebasestorage.app</code>).</li>
+        </ol>
+      </section>
+
+      <section id="hosting-enable">
+        <h2>6. Enable Hosting</h2>
+        <ol>
+          <li>In the sidebar, navigate to <strong>Build</strong> -&gt; <strong>Hosting</strong> and click <strong>Get started</strong>.</li>
+          <li>Click through the setup prompt. There is no need to run the sample CLI commands it shows, since <code>firebase.json</code> is already configured in the repo.</li>
         </ol>
       </section>
 
       <section id="register-app">
-        <h2>6. Register Web App</h2>
+        <h2>7. Register Web App</h2>
         <ol>
-          <li>Click the gear icon next to <strong>Project Overview</strong> -> <strong>Project settings</strong>.</li>
+          <li>Click the gear icon next to <strong>Project Overview</strong> -&gt; <strong>Project settings</strong>.</li>
           <li>Under the <strong>General</strong> tab, scroll to <strong>Your apps</strong> and click the <strong>Web</strong> icon (<code>&lt;/&gt;</code>).</li>
-          <li>Enter a nickname (e.g., <code>web-client</code>) and click <strong>Register app</strong>.</li>
-          <li>Keep the displayed <code>firebaseConfig</code> keys accessible for the next step.</li>
+          <li>Enter a nickname (e.g., <code>web-client</code>) and click <strong>Register app</strong>. (You don't need to check "Also set up Firebase Hosting" here.)</li>
+          <li>Keep the displayed <code>firebaseConfig</code> object open for the next step.</li>
         </ol>
       </section>
 
       <section id="install-deps">
         <h2>Local Configuration: Install Dependencies</h2>
-        <p>In your terminal, navigate to the repository directory and install project packages:</p>
+        <p>In your terminal, navigate to the repository root and install packages (this website requires a lot of external dependenices, so be prepared for <code>npm install</code> to downloadd half the internet into <code>node_modules</code> just so React can render a fucking <code>&lt;p&gt;</code> tag):</p>
 
         <div class="code-block">
           <div class="code-header">
@@ -245,7 +311,7 @@ git clone https://github.com/ethqnol/Commonwealth-Newspaper-Website.git
 
       <section id="env-config">
         <h2>Configure Environment Variables (.env.local)</h2>
-        <p>Create a <code>.env.local</code> file in the repository root by copying the template:</p>
+        <p>Create <code>.env.local</code> in the repository root from the template:</p>
 
         <div class="code-block">
           <div class="code-header">
@@ -255,7 +321,7 @@ git clone https://github.com/ethqnol/Commonwealth-Newspaper-Website.git
           <pre><code>cp .env.example .env.local</code></pre>
         </div>
 
-        <p>Populate the variables with your Firebase credentials:</p>
+        <p>Populate the variables with your <code>firebaseConfig</code> values:</p>
 
         <div class="code-block">
           <div class="code-header">
@@ -271,14 +337,14 @@ NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789012:web:abcdef123456</code></pre>
         </div>
 
         <div class="callout">
-          <div class="callout-title">Configuration Format</div>
-          <p>Do not enclose values in quotes. Do not include spaces around the equals signs. The storage bucket must match the bucket name visible in Firebase Storage Console.</p>
+          <div class="callout-title">Configuration Rules</div>
+          <p>Do not enclose values in quotes and do not put spaces around <code>=</code>. Never commit <code>.env.local</code> to Git. Because <code>NEXT_PUBLIC_*</code> variables are baked in at build time (JavaScript tooling enjoys making you rebuild an entire app to change one string), restart <code>npm run dev</code> or re-run <code>npm run build</code> whenever you edit this file. If disabling image hosting, leave <code>NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=</code> blank or omit it.</p>
         </div>
       </section>
 
       <section id="firebaserc-config">
         <h2>Target Project (.firebaserc)</h2>
-        <p>Edit <code>.firebaserc</code> to map deployment commands to your project ID:</p>
+        <p>Edit <code>.firebaserc</code> in the repository root to point CLI commands at your Firebase Project ID:</p>
 
         <div class="code-block">
           <div class="code-header">
@@ -293,33 +359,70 @@ NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789012:web:abcdef123456</code></pre>
         </div>
       </section>
 
+      <section id="disable-images">
+        <h2>Disable Image Hosting (Personal / No-Billing Setup)</h2>
+        <p>If you are running on a personal Spark account without billing, Cloud Storage is unavailable. Without disabling image hosting, the admin dashboard will try to call <code>getStorage()</code> and fail whenever someone uploads a cover photo, pastes an image, or opens the Media tab.</p>
+
+        <ol>
+          <li><strong>Remove Storage from config files:</strong>
+            <ul>
+              <li>Leave <code>NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET</code> blank (or remove it) in <code>.env.local</code>.</li>
+              <li>Remove the <code>"storage": { "rules": "storage.rules" }</code> block from <code>firebase.json</code> so the CLI doesn't try to deploy rules to a non-existent bucket.</li>
+            </ul>
+          </li>
+          <li><strong>Disable Storage initialization in <code>src/lib/firebase/config.ts</code>:</strong>
+            <p>Remove or comment out the <code>getStorage</code> import and <code>_storage = getStorage(app)</code> call, and export <code>storage</code> as <code>null</code>. Line 30 of that file literally has the comment <code>// triple cast because typescript and js type system cant agree on shit</code> above <code>_auth as unknown as ReturnType&lt;typeof getAuth&gt;</code>. JavaScript will also tell you <code>typeof null === "object"</code> if you ask it.</p>
+            <div class="code-block">
+              <div class="code-header"><span>src/lib/firebase/config.ts</span></div>
+              <pre><code>// import { getStorage } from "firebase/storage";
+...
+// _storage = getStorage(app);
+export const storage = null;</code></pre>
+            </div>
+          </li>
+          <li><strong>Disable image upload handlers &amp; UI in <code>src/app/admin/page.tsx</code>:</strong>
+            <ul>
+              <li>In <code>handleImageUpload</code>, return <code>null</code> immediately (with an alert that image hosting is disabled) instead of calling <code>getStorage()</code>, <code>uploadBytesResumable()</code>, and <code>getDownloadURL()</code>.</li>
+              <li>In <code>loadArticleImages</code> and the Media tab's Refresh handler, return early instead of calling <code>listAll(ref(storage, ...))</code>.</li>
+              <li>Hide or remove the <strong>Cover Photo</strong> upload dropzone, the <strong>Article Images</strong> collapsible panel, and the clipboard image branch in <code>handlePaste</code> (which already has the comment <code>// js clipboard api sucks who designed this garbage</code>; pasting an image in a browser still works roughly the same way it did in 2009).</li>
+            </ul>
+          </li>
+          <li><strong>How articles render without Storage:</strong>
+            <p>Both <code>src/app/page.tsx</code> and <code>src/app/article/[slug]/page.tsx</code> already guard on <code>{article.coverImageUrl &amp;&amp; (...)}</code>, so articles without cover images render cleanly with zero broken image icons. If an editor still wants an image inside an article without paying for Cloud Storage, they can host it externally (e.g., Imgur, GitHub, or <code>public/images/</code>) and embed it in Markdown via <code>![Alt text](https://example.com/image.png)</code>.</p>
+          </li>
+        </ol>
+      </section>
+
       <section id="admin-setup">
         <h2>Admin Account Configuration (adminEmails)</h2>
-        <p>The application checks the <code>adminEmails</code> collection in Firestore to determine whether an authenticated user is granted the <code>ADMIN</code> role.</p>
+        <p>On login, <code>src/contexts/AuthContext.tsx</code> checks the <code>adminEmails</code> collection in Firestore to decide whether to grant <code>role: "ADMIN"</code> on the user's <code>users/{uid}</code> document. <code>ADMIN</code> is required by <code>firestore.rules</code> and <code>storage.rules</code> to publish articles or upload media.</p>
 
         <ol>
           <li>Open the Firebase Console and select <strong>Firestore Database</strong>.</li>
           <li>Click <strong>+ Start collection</strong>.</li>
-          <li>Set <strong>Collection ID</strong> to <code>adminEmails</code>.</li>
+          <li>Set <strong>Collection ID</strong> to <code>adminEmails</code> (exact spelling, case-sensitive).</li>
           <li>Set <strong>Document ID</strong> to <strong>Auto-ID</strong>.</li>
-          <li>Add field: <code>email</code> (type: <code>string</code>) with your email address (e.g., <code>editor@commschool.org</code>).</li>
+          <li>Add field: <code>email</code> (type: <code>string</code>) with your email address (e.g., <code>editor@commschool.org</code> or your personal Gmail if testing).</li>
           <li>Click <strong>Save</strong>.</li>
         </ol>
       </section>
 
       <section id="guest-whitelist">
         <h2>Guest Whitelist (whitelistedEmails)</h2>
-        <p>By default, external email domains are blocked from logging in. To allow an external contributor:</p>
+        <p>By default, non-<code>@commschool.org</code> email domains are rejected on sign-in. To allow an external contributor or a personal Gmail:</p>
         <ol>
           <li>In Firestore Database, click <strong>+ Start collection</strong>.</li>
           <li>Set <strong>Collection ID</strong> to <code>whitelistedEmails</code>.</li>
-          <li>Add field: <code>email</code> (type: <code>string</code>) with the guest's email.</li>
+          <li>Set <strong>Document ID</strong> to <strong>Auto-ID</strong>.</li>
+          <li>Add field: <code>email</code> (type: <code>string</code>) with the allowed email address.</li>
+          <li>Click <strong>Save</strong>.</li>
         </ol>
+        <p>Once at least one admin can log in, you can manage both <code>adminEmails</code> and <code>whitelistedEmails</code> directly from the <code>/admin</code> dashboard UI.</p>
       </section>
 
       <section id="cli-auth">
         <h2>CLI Authentication</h2>
-        <p>Sign in using the Firebase CLI:</p>
+        <p>Sign in using the Firebase CLI with the Google account that owns the project:</p>
 
         <div class="code-block">
           <div class="code-header">
@@ -329,7 +432,7 @@ NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789012:web:abcdef123456</code></pre>
           <pre><code>npx firebase login</code></pre>
         </div>
 
-        <p>Complete authentication in the opened browser window. Confirm the active project:</p>
+        <p>Complete authentication in the browser window, then confirm the active project matches <code>.firebaserc</code>:</p>
 
         <div class="code-block">
           <div class="code-header">
@@ -342,20 +445,28 @@ NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789012:web:abcdef123456</code></pre>
 
       <section id="deploy-rules">
         <h2>Deploy Security Rules</h2>
-        <p>Deploy Firestore and Cloud Storage security rules first:</p>
+        <p>Deploy security rules <strong>before</strong> using the app, otherwise client reads/writes will fail. Firestore Security Rules is a bullshit custom DSL where you write <code>allow read: if true;</code> on three collections just so the login screen knows who is allowed to log in, and still spend 45 minutes debugging <code>Missing or insufficient permissions</code> because you forgot to redeploy rules.</p>
 
         <div class="code-block">
           <div class="code-header">
-            <span>Terminal</span>
+            <span>With Cloud Storage (Blaze)</span>
             <button class="copy-btn">Copy</button>
           </div>
           <pre><code>npx firebase deploy --only firestore:rules,storage</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>With Image Hosting Disabled (Spark / No Billing)</span>
+            <button class="copy-btn">Copy</button>
+          </div>
+          <pre><code>npx firebase deploy --only firestore:rules</code></pre>
         </div>
       </section>
 
       <section id="deploy-hosting">
         <h2>Deploy Application to Hosting</h2>
-        <p>Compile Next.js and deploy to Firebase Hosting:</p>
+        <p>Compile Next.js and deploy to Firebase Hosting (<code>frameworksBackend</code> works on both Blaze and the free Spark plan):</p>
 
         <div class="code-block">
           <div class="code-header">
@@ -365,32 +476,34 @@ NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789012:web:abcdef123456</code></pre>
           <pre><code>npx firebase deploy --only hosting</code></pre>
         </div>
 
-        <p>If prompted to enable the Cloud Functions or Cloud Build APIs in your project, enter <code>y</code> to confirm.</p>
+        <p>If prompted to enable any Google Cloud APIs, enter <code>y</code> to confirm. Three Google Cloud APIs and a serverless container are involved in serving a school newspaper with a Sudoku page, which is completely insane. When finished, the CLI prints your live URL (e.g., <code>https://your-project-id.web.app</code>).</p>
       </section>
 
       <section id="verification">
-        <h2>Verification & First Login</h2>
+        <h2>Verification &amp; First Login</h2>
         <ol>
-          <li>Open the deployed hosting URL (e.g., <code>https://your-project-id.web.app</code>).</li>
+          <li>Open the deployed hosting URL (e.g., <code>https://your-project-id.web.app</code> or <code>http://localhost:3000</code>).</li>
           <li>Click <strong>Sign In</strong> and authenticate with the Google account configured in <code>adminEmails</code>.</li>
           <li>Navigate to <code>/admin</code> to verify editor dashboard access.</li>
-          <li>Create and publish a test article to verify database write access.</li>
+          <li>Create and publish a test article to verify Firestore write access, then check that it appears on <code>/</code>.</li>
+          <li><em>(Blaze only)</em> Upload a cover photo to verify Cloud Storage permissions and <code>storage.rules</code>.</li>
         </ol>
       </section>
 
       <section id="custom-domain">
         <h2>Custom Domain Setup</h2>
         <ol>
-          <li>In Firebase Console, navigate to <strong>Build</strong> -> <strong>Hosting</strong>.</li>
+          <li>In Firebase Console, navigate to <strong>Build</strong> -&gt; <strong>Hosting</strong>.</li>
           <li>Click <strong>Add custom domain</strong> and enter your target hostname (e.g., <code>newspaper.commschool.org</code>).</li>
-          <li>Forward the displayed DNS records (A and TXT records) to the network administrator.</li>
-          <li>Once DNS records are propagated, SSL certificates provision automatically.</li>
+          <li>Forward the displayed DNS records (A and TXT records) to the school IT/network administrator.</li>
+          <li>Once DNS propagates, SSL certificates provision automatically.</li>
+          <li><strong>Critical Auth step:</strong> Go to <strong>Authentication</strong> -&gt; <strong>Settings</strong> -&gt; <strong>Authorized domains</strong> -&gt; <strong>Add domain</strong> and add your custom domain. Otherwise Google Sign-In will fail with <code>auth/unauthorized-domain</code>.</li>
         </ol>
       </section>
 
       <section id="maintenance">
         <h2>Deploying Updates</h2>
-        <p>Routine workflow for publishing code changes:</p>
+        <p>Routine workflow for publishing source code changes (always run <code>npm run build</code> locally first so Next.js/TypeScript errors fail in 10 seconds on your laptop instead of 3 minutes into a Cloud Build deploy):</p>
 
         <div class="code-block">
           <div class="code-header">
@@ -420,12 +533,20 @@ npx firebase deploy --only hosting</code></pre>
               <td><code>npm run dev</code></td>
             </tr>
             <tr>
+              <td>Verify production build locally</td>
+              <td><code>npm run build</code></td>
+            </tr>
+            <tr>
               <td>Deploy hosting only</td>
               <td><code>npx firebase deploy --only hosting</code></td>
             </tr>
             <tr>
-              <td>Deploy security rules only</td>
+              <td>Deploy security rules (with Storage)</td>
               <td><code>npx firebase deploy --only firestore:rules,storage</code></td>
+            </tr>
+            <tr>
+              <td>Deploy security rules (no Storage)</td>
+              <td><code>npx firebase deploy --only firestore:rules</code></td>
             </tr>
             <tr>
               <td>Deploy entire project</td>
@@ -447,16 +568,57 @@ npx firebase deploy --only hosting</code></pre>
         <h2>Troubleshooting</h2>
 
         <h3>Error: Billing account not configured</h3>
-        <p>The project is on the Spark plan. Switch the project to the Blaze plan in Firebase Console.</p>
+        <p>The project is on the Spark plan and you tried to create a Cloud Storage bucket or deploy <code>storage.rules</code>. Either coordinate with <strong>Adam Hinterlang</strong> (ask <strong>Sol Shin</strong>) for the official billing-enabled school account, or follow <a href="#disable-images">Disable Image Hosting</a>.</p>
 
         <h3>Error: auth/unauthorized-domain</h3>
-        <p>Add your custom domain in <strong>Authentication</strong> -> <strong>Settings</strong> -> <strong>Authorized domains</strong>.</p>
+        <p>Add your custom domain, Vercel URL, or preview hostname in <strong>Authentication</strong> -&gt; <strong>Settings</strong> -&gt; <strong>Authorized domains</strong>.</p>
 
-        <h3>Permission Denied on Firestore</h3>
-        <p>Confirm that rules have been deployed (<code>npx firebase deploy --only firestore:rules,storage</code>) and that your email is present in the <code>adminEmails</code> collection.</p>
+        <h3>"Unauthorized account. Must use @commschool.org or be whitelisted."</h3>
+        <p>The signed-in Google account doesn't end in <code>@commschool.org</code> and isn't in <code>whitelistedEmails</code>. Add <code>{ email: "user@gmail.com" }</code> to <code>whitelistedEmails</code> in Firestore.</p>
 
-        <h3>Command not found: next</h3>
-        <p>Install missing project packages with <code>npm install</code>.</p>
+        <h3>Permission Denied on Firestore or Storage</h3>
+        <p>Confirm rules have been deployed (<code>npx firebase deploy --only firestore:rules,storage</code> or <code>--only firestore:rules</code>), your email is in <code>adminEmails</code>, and your <code>users/{uid}</code> document has <code>role: "ADMIN"</code>. If you logged in before adding yourself to <code>adminEmails</code>, sign out and back in (or edit <code>users/{uid}</code> in Firestore Console).</p>
+
+        <h3>Command not found: next / firebase</h3>
+        <p>Run <code>npm install</code> and always use <code>npx firebase ...</code> instead of bare <code>firebase ...</code>.</p>
+      </section>
+
+      <section id="qa">
+        <h2>Q&amp;A (Frequently Asked Questions)</h2>
+
+        <h3>Who has the official school Firebase account and billing credentials?</h3>
+        <p><strong>Adam Hinterlang</strong> holds the account credentials for billing and setting up the project on a dedicated school Gmail. <strong>Ask Sol Shin</strong> about coordinating with Adam.</p>
+
+
+        <h3>Why are websites built on top of shitty javascript?</h3>
+        <p> It is actually Brendan Eich's fault, and he spent the rest of his life trying to atone for these crimes. And now, the web is a pile of garbage and the only way to make it work is to wrap it in more garbage. </p>
+
+        <h3>Can I set up the project on a personal Google account without billing info?</h3>
+        <p><strong>Yes.</strong> Firebase Hosting (<code>frameworksBackend</code>), Firebase Auth, and Cloud Firestore all work on the free Spark plan with no credit card. However, <strong>image hosting must be disabled</strong> because Cloud Storage requires Blaze. See <a href="#disable-images">Disable Image Hosting</a>.</p>
+
+        <h3>How much does the Blaze plan actually cost?</h3>
+        <p>For a school newspaper's traffic, typically <strong>$0.00/month</strong> (or a few cents) because Blaze still includes the monthly free-tier quotas. Setting a <strong>$5.00 budget alert</strong> ensures you get notified if anything unexpected ever happens.</p>
+
+        <h3>Do I need to redeploy when an editor publishes or edits an article?</h3>
+        <p><strong>No.</strong> Articles live in Firestore, not Git. Publishing or editing in <code>/admin</code> updates the live site immediately. You only need to redeploy when you change source code, <code>.env.local</code>, or security rules.</p>
+
+        <h3>Why can't I sign in with my personal Gmail?</h3>
+        <p>Sign-in is restricted to <code>@commschool.org</code> by default. Add <code>{ email: "your@gmail.com" }</code> to <code>whitelistedEmails</code> in Firestore (and <code>adminEmails</code> if you need <code>/admin</code> access).</p>
+
+        <h3>I added my email to <code>adminEmails</code>, why am I still not an admin?</h3>
+        <p>Your <code>users/{uid}</code> doc is only synced when you sign in. Sign out and sign back in, or set <code>role: "ADMIN"</code> directly on your <code>users/{uid}</code> document in Firestore Console.</p>
+
+        <h3>Can I run locally against the production database?</h3>
+        <p>Technically yes, if you put production keys in <code>.env.local</code>, <strong>but be careful</strong>: edits or deletes you make locally will mutate the live site. For testing, create a separate personal Spark project.</p>
+
+        <h3>What if I accidentally delete <code>.env.local</code>?</h3>
+        <p>Nothing is lost. Go to <strong>Firebase Console -&gt; Project Settings -&gt; General -&gt; Your apps</strong>, copy <code>firebaseConfig</code>, and recreate <code>.env.local</code> from <code>.env.example</code>.</p>
+
+        <h3>How do I roll back a broken deploy?</h3>
+        <p>In <strong>Firebase Console -&gt; Build -&gt; Hosting</strong>, select the previous working release and click <strong>Rollback</strong>. (For source code, <code>git revert</code> and redeploy.)</p>
+
+        <h3>Are the <code>NEXT_PUBLIC_*</code> keys in <code>.env.local</code> secret?</h3>
+        <p>No. Next.js bundles <code>NEXT_PUBLIC_*</code> variables into client-side JavaScript so the browser can talk to Firebase. Every reader who opens DevTools can inspect your Firebase project ID and API key, which is apparently fine; actual security is enforced by <code>firestore.rules</code>, <code>storage.rules</code>, and Firebase Auth.</p>
       </section>
     </main>
   </div>
